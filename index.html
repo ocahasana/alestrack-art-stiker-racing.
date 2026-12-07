@@ -275,6 +275,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="copyOwnerLink()" class="px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-semibold">
+                Salin Link Pantau
+              </button>
               <button type="button" onclick="pullFromCloud(true, true)" class="px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-semibold">
                 ↻ Muat Ulang Data Cloud
               </button>
@@ -765,6 +768,7 @@
     const CLOUD_KV_BASE = 'https://kvdb.io/8kP4w9XnQ2vR7mT1zL6cB5/artstiker_racing_ws_';
     const CLOUD_FALLBACK_BASE = 'https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/';
     const DEFAULT_WORKSPACE = 'ART STIKER RACING';
+    const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwegj1LyQiho0Izmpl3heqN8apaD4uzZVZ3FlUa8oHXGMQrG_GZMDbR5urcqr_JPVybcg/exec';
     const MONTH_NAMES_ID = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -890,9 +894,11 @@
         const fromUrl = getUrlGasParam();
         if (fromUrl) return fromUrl;
         if (appState && appState.appsScriptUrl) return String(appState.appsScriptUrl).trim();
-        return (localStorage.getItem(SCRIPT_URL_STORAGE_KEY) || '').trim();
+        const stored = (localStorage.getItem(SCRIPT_URL_STORAGE_KEY) || '').trim();
+        if (stored) return stored;
+        return DEFAULT_APPS_SCRIPT_URL;
       } catch (_) {
-        return '';
+        return DEFAULT_APPS_SCRIPT_URL;
       }
     }
 
@@ -941,7 +947,7 @@
       const today = todayISO();
       return {
         workspaceId: DEFAULT_WORKSPACE,
-        appsScriptUrl: '',
+        appsScriptUrl: DEFAULT_APPS_SCRIPT_URL,
         activeTab: 'dashboard',
         darkMode: false,
         updatedAt: 0,
@@ -984,9 +990,11 @@
           try {
             savedScriptUrl = (localStorage.getItem(SCRIPT_URL_STORAGE_KEY) || '').trim();
           } catch (_) {}
-        } else {
-          saveAppsScriptUrl(savedScriptUrl);
         }
+        if (!savedScriptUrl) {
+          savedScriptUrl = DEFAULT_APPS_SCRIPT_URL;
+        }
+        saveAppsScriptUrl(savedScriptUrl);
 
         try {
           const raw = localStorage.getItem(getStorageKey(ws));
@@ -997,7 +1005,7 @@
               ...parsed,
               filters: { ...getDefaultSampleState().filters, ...(parsed.filters || {}) },
               workspaceId: ws,
-              appsScriptUrl: (savedScriptUrl || parsed.appsScriptUrl || '').trim()
+              appsScriptUrl: (savedScriptUrl || parsed.appsScriptUrl || DEFAULT_APPS_SCRIPT_URL).trim()
             };
             syncStoreTraysFromLatestVisits();
             return;
@@ -1007,7 +1015,7 @@
         appState = {
           ...getDefaultSampleState(),
           workspaceId: ws,
-          appsScriptUrl: savedScriptUrl
+          appsScriptUrl: savedScriptUrl || DEFAULT_APPS_SCRIPT_URL
         };
       } catch (_) {
         appState = getDefaultSampleState();
@@ -1074,7 +1082,7 @@
         if (!forceApply && hasUserEdited && remoteTs > 0 && localTs > 0 && remoteTs < localTs) return false;
 
         const ws = window.getActiveWorkspaceId();
-        const gasUrl = getAppsScriptUrl();
+        const gasUrl = getAppsScriptUrl() || getUrlGasParam();
         const keepTab = appState.activeTab || 'dashboard';
         appState = {
           ...getDefaultSampleState(),
@@ -1090,6 +1098,7 @@
           activeTab: keepTab,
           updatedAt: remoteTs || Date.now()
         };
+        saveAppsScriptUrl(appState.appsScriptUrl);
         hasUserEdited = false;
         syncStoreTraysFromLatestVisits();
         try {
@@ -2531,11 +2540,11 @@
           appState = getDefaultSampleState();
         }
         const wsInput = document.getElementById('workspace-id-input');
-        if (wsInput && !wsInput.value) {
+        if (wsInput) {
           wsInput.value = window.getActiveWorkspaceId();
         }
         const gasInput = document.getElementById('apps-script-url-input');
-        if (gasInput && !gasInput.value) {
+        if (gasInput) {
           gasInput.value = getAppsScriptUrl();
         }
         populateFilterSelects();
